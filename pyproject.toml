@@ -9,6 +9,7 @@ description = "Extragerea și verificarea datelor din facturi PDF, cu reguli sau
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [{ name = "Dicusară Marius" }]
+license = "MIT"
 dependencies = [
     "fastapi>=0.110",
     "uvicorn>=0.29",
