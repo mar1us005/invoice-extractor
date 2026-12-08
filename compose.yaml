@@ -1,0 +1,10 @@
+services:
+  app:
+    build: .
+    image: invoice-extractor:latest
+    ports:
+      - "8000:8000"
+    environment:
+      # opțional: modul AI; fără cheie aplicația merge fără AI
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    restart: unless-stopped

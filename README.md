@@ -58,6 +58,14 @@ curl -F "files=@samples/factura-exemplu.txt" -F mode=rules http://127.0.0.1:8000
 
 `mode` poate fi `auto` (AI dacă există cheie, altfel reguli), `rules` sau `ai`.
 
+## Pornire cu Docker
+
+```bash
+docker compose up --build
+```
+
+Aplicația pornește pe http://localhost:8000. Imaginea rulează cu un utilizator fără drepturi de administrator și are verificare de sănătate (healthcheck). Pentru modul AI, pune `ANTHROPIC_API_KEY` în mediu înainte de pornire; fără cheie, extragerea merge doar cu reguli.
+
 ## Structura
 
 ```text
