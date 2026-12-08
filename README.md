@@ -92,4 +92,4 @@ Testele generează un PDF real din factura de exemplu și simulează răspunsuri
 and validates every result with the same arithmetic checks (line totals, subtotal, VAT, grand total, fiscal codes).
 Exports to JSON and Excel. 25 tests, CI with GitHub Actions.
 
-Autor: **Dicusară Marius**
+Autor: **Dicusară Marius** · Licență: [MIT](LICENSE)
