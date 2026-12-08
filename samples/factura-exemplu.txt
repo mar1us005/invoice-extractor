@@ -1,0 +1,19 @@
+FACTURA FISCALA
+Seria AAA nr. 0001234
+Data: 05.12.2026
+
+Furnizor: Alfa Tehnic SRL
+Cod fiscal: 1000000000011
+Adresa: mun. Chisinau, str. Exemplu 1
+
+Cumparator: Beta Comert SRL
+Cod fiscal: 1000000000022
+
+Nr | Denumire | U.M. | Cant. | Pret | TVA | Valoare
+1 | Monitor 24 inch IPS | buc | 2 | 2.500,00 | 20% | 5.000,00
+2 | Tastatura wireless | buc | 5 | 350,00 | 20% | 1.750,00
+3 | Cablu HDMI 2 m | buc | 10 | 45,50 | 20% | 455,00
+
+Total fara TVA: 7.205,00
+TVA 20%: 1.441,00
+Total de plata: 8.646,00 MDL

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Extractor de facturi</title>
+<style>
+  :root { --ink:#1d1d22; --muted:#6b6b76; --line:#e4e4ea; --ok:#0f8f6a; --bad:#c62f3a; --warn:#b26a00; --accent:#4b3fd6; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.5 system-ui, sans-serif; color:var(--ink); background:#f7f7fa; }
+  main { max-width: 980px; margin: 0 auto; padding: 32px 20px 60px; }
+  h1 { margin:0 0 4px; font-size:26px; } p.lead { margin:0 0 24px; color:var(--muted); }
+  form { background:#fff; border:1px solid var(--line); border-radius:12px; padding:20px; display:grid; gap:14px; }
+  .drop { border:2px dashed var(--line); border-radius:10px; padding:26px; text-align:center; color:var(--muted); }
+  .drop.active { border-color: var(--accent); color: var(--accent); }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
+  button { border:0; border-radius:8px; padding:10px 16px; font:inherit; cursor:pointer; background:var(--accent); color:#fff; }
+  button.secondary { background:#fff; color:var(--accent); border:1px solid var(--accent); }
+  button:disabled { opacity:.5; cursor:default; }
+  select { padding:9px; border-radius:8px; border:1px solid var(--line); font:inherit; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:18px; margin-top:18px; }
+  .card h2 { margin:0 0 6px; font-size:18px; display:flex; gap:10px; align-items:center; }
+  .badge { font-size:12px; padding:2px 8px; border-radius:99px; color:#fff; }
+  .badge.ok { background:var(--ok); } .badge.bad { background:var(--bad); }
+  dl { display:grid; grid-template-columns: 170px 1fr; gap:4px 12px; margin:10px 0; }
+  dt { color:var(--muted); } dd { margin:0; }
+  table { width:100%; border-collapse:collapse; margin-top:10px; font-size:14px; }
+  th, td { border-bottom:1px solid var(--line); padding:6px 8px; text-align:left; } td.n, th.n { text-align:right; }
+  ul.issues { margin:10px 0 0; padding-left:18px; } li.error { color:var(--bad); } li.warning { color:var(--warn); }
+  .error-box { color:var(--bad); margin-top:12px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Extractor de facturi</h1>
+  <p class="lead">Încarcă facturi PDF sau text. Aplicația extrage furnizorul, produsele și totalurile și verifică dacă sumele se potrivesc.</p>
+  <form id="form">
+    <label class="drop" id="drop">Trage fișierele aici sau <u>alege-le</u>
+      <input type="file" id="files" name="files" accept=".pdf,.txt" multiple hidden>
+    </label>
+    <div id="chosen" class="muted"></div>
+    <div class="row">
+      <label>Metoda <select name="mode" id="mode">
+        <option value="auto">Automat</option><option value="rules">Reguli (fără AI)</option><option value="ai">AI (Claude)</option>
+      </select></label>
+      <button type="submit" id="go" disabled>Extrage</button>
+      <button type="button" class="secondary" id="xlsx" disabled>Descarcă Excel</button>
+    </div>
+    <div id="status" class="muted"></div>
+  </form>
+  <div id="error" class="error-box" role="alert"></div>
+  <section id="results"></section>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let chosen = [];
+
+fetch("/api/status").then((r) => r.json()).then((s) => {
+  $("status").textContent = s.ai_available ? "AI disponibil (Claude)." : "AI indisponibil: se folosesc regulile. Setează ANTHROPIC_API_KEY pentru AI.";
+  if (!s.ai_available) $("mode").querySelector('[value="ai"]').disabled = true;
+});
+
+function choose(list) {
+  chosen = [...list];
+  $("chosen").textContent = chosen.map((f) => f.name).join(", ");
+  $("go").disabled = $("xlsx").disabled = chosen.length === 0;
+}
+$("files").addEventListener("change", (e) => choose(e.target.files));
+["dragover", "dragleave", "drop"].forEach((type) => $("drop").addEventListener(type, (e) => {
+  e.preventDefault();
+  $("drop").classList.toggle("active", type === "dragover");
+  if (type === "drop") choose(e.dataTransfer.files);
+}));
+
+function body() {
+  const data = new FormData();
+  chosen.forEach((file) => data.append("files", file));
+  data.append("mode", $("mode").value);
+  return data;
+}
+
+async function call(url) {
+  $("error").textContent = "";
+  const response = await fetch(url, { method: "POST", body: body() });
+  if (!response.ok) {
+    const detail = await response.json().catch(() => ({}));
+    throw new Error(detail.detail || `Eroare ${response.status}`);
+  }
+  return response;
+}
+
+$("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("go").disabled = true;
+  try {
+    const invoices = await (await call("/api/extract")).json();
+    $("results").innerHTML = invoices.map(render).join("");
+  } catch (error) { $("error").textContent = error.message; }
+  finally { $("go").disabled = false; }
+});
+
+$("xlsx").addEventListener("click", async () => {
+  try {
+    const blob = await (await call("/api/extract.xlsx")).blob();
+    const link = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "facturi.xlsx" });
+    link.click(); URL.revokeObjectURL(link.href);
+  } catch (error) { $("error").textContent = error.message; }
+});
+
+function render(inv) {
+  const rows = inv.lines.map((l) => `<tr><td>${esc(l.description)}</td><td>${esc(l.unit)}</td><td class="n">${esc(l.quantity)}</td>
+    <td class="n">${esc(l.unit_price)}</td><td class="n">${esc(l.vat_rate ?? "")}</td><td class="n">${esc(l.amount)}</td></tr>`).join("");
+  const issues = inv.issues.map((i) => `<li class="${esc(i.level)}">${esc(i.message)}</li>`).join("");
+  return `<article class="card">
+    <h2>${esc(inv.file)} <span class="badge ${inv.ok ? "ok" : "bad"}">${inv.ok ? "Sumele se potrivesc" : "De verificat"}</span></h2>
+    <dl>
+      <dt>Număr / data</dt><dd>${esc(inv.number) || "—"} / ${esc(inv.date) || "—"}</dd>
+      <dt>Furnizor</dt><dd>${esc(inv.supplier.name) || "—"} (${esc(inv.supplier.fiscal_code) || "fără cod"})</dd>
+      <dt>Cumpărător</dt><dd>${esc(inv.buyer.name) || "—"} (${esc(inv.buyer.fiscal_code) || "fără cod"})</dd>
+      <dt>Fără TVA / TVA / Total</dt><dd>${esc(inv.subtotal) || "—"} / ${esc(inv.vat) || "—"} / <b>${esc(inv.total) || "—"} ${esc(inv.currency)}</b></dd>
+      <dt>Extras cu</dt><dd>${inv.source === "ai" ? "AI" : "reguli"}</dd>
+    </dl>
+    <table><thead><tr><th>Produs</th><th>U.M.</th><th class="n">Cant.</th><th class="n">Preț</th><th class="n">TVA %</th><th class="n">Valoare</th></tr></thead>
+    <tbody>${rows || '<tr><td colspan="6">Niciun rând găsit.</td></tr>'}</tbody></table>
+    ${issues ? `<ul class="issues">${issues}</ul>` : ""}
+  </article>`;
+}
+</script>
+</body>
+</html>
