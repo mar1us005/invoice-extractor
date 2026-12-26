@@ -1,54 +1,58 @@
-# Invoice Extractor: date din facturi, extrase și verificate automat
+# Invoice Extractor: invoice data, extracted and checked automatically
 
-Încarci facturi PDF sau text și primești furnizorul, cumpărătorul, codurile fiscale, produsele și totalurile, plus o
-verificare aritmetică: dacă rândurile se adună, dacă TVA-ul se potrivește și dacă totalul e corect. Rezultatul se
-descarcă în Excel sau JSON.
+**English** · [Română](README.ro.md)
 
-Extragerea merge în două feluri:
+Upload PDF or text invoices and get the supplier, buyer, tax codes, products and totals, plus an arithmetic check: do the
+lines add up, does the VAT match, is the total correct. Download the result as Excel or JSON.
 
-- **Cu reguli**, offline, pentru facturile în formatul obișnuit din Moldova și România.
-- **Cu AI (Claude)**, când e setată cheia `ANTHROPIC_API_KEY`. Se descurcă și cu facturi în alte formate.
+Extraction works in two ways:
 
-Rezultatul AI trece prin aceleași verificări ca cel din reguli, deci o greșeală a modelului nu ajunge neobservată în tabel.
+- **With rules,** offline, for invoices in the usual Moldovan and Romanian format.
+- **With AI (Claude),** when the `ANTHROPIC_API_KEY` key is set. It also handles invoices in other formats.
+
+The AI result goes through the same checks as the rules result, so a model mistake in the figures doesn't slip into the
+table unnoticed.
 
 **Stack:** Python 3.11+ · FastAPI · pypdf · httpx · openpyxl · pytest · GitHub Actions
 
-## Ce verifică
+## What it checks
 
-| Verificare | Exemplu de mesaj |
+The messages in the application are in Romanian. Translated:
+
+| Check | Example message |
 |---|---|
-| cantitate × preț = valoare, pe fiecare rând | „Rândul 2: 5 × 350,00 = 1750,00, nu 1800,00” |
-| suma rândurilor = total fără TVA | „Suma rândurilor este 7205,00, dar totalul fără TVA este 7255,00” |
-| total fără TVA + TVA = total de plată | „7205,00 + TVA 1441,00 ≠ total 8700,00” |
-| cota de TVA aplicată corect | avertisment dacă TVA-ul nu corespunde cotei |
-| codul fiscal are 7 sau 13 cifre | „Codul fiscal al furnizorului (12345) nu are 7 sau 13 cifre” |
-| data există și nu e în viitor | avertisment |
+| quantity × price = amount, on each line | "Line 2: 5 × 350.00 = 1750.00, not 1800.00" |
+| sum of lines = total without VAT | "The sum of the lines is 7205.00, but the total without VAT is 7255.00" |
+| total without VAT + VAT = total to pay | "7205.00 + VAT 1441.00 ≠ total 8700.00" |
+| VAT rate applied correctly | a warning if the VAT doesn't match the rate |
+| the tax code has 7 or 13 digits | "The supplier's tax code (12345) doesn't have 7 or 13 digits" |
+| the date exists and is not in the future | a warning |
 
-## Pornire
+## Running it
 
 ```bash
-python -m venv .venv && source .venv/bin/activate   # pe Windows: .venv\Scripts\activate
+python -m venv .venv && source .venv/bin/activate   # on Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 uvicorn invoice_extractor.app:app --reload
 ```
 
-Deschide http://127.0.0.1:8000, trage o factură în pagină (de exemplu `samples/factura-exemplu.txt`) și apasă
-**Extrage**. Documentația API se găsește la http://127.0.0.1:8000/docs.
+Open http://127.0.0.1:8000, drag an invoice onto the page (for example `samples/factura-exemplu.txt`) and press
+**Extrage** (Extract). The API documentation is at http://127.0.0.1:8000/docs.
 
-Pentru modul AI:
-
-```bash
-export ANTHROPIC_API_KEY=...        # pe Windows: set ANTHROPIC_API_KEY=...
-```
-
-### Din linia de comandă
+For AI mode:
 
 ```bash
-invoice-extract samples/factura-exemplu.txt                # JSON pe ecran
-invoice-extract facturi/*.pdf --xlsx rezultat.xlsx         # Excel cu foile „Facturi” și „Rânduri”
+export ANTHROPIC_API_KEY=...        # on Windows: set ANTHROPIC_API_KEY=...
 ```
 
-Comanda iese cu codul 1 dacă vreo factură are erori, așa că se poate folosi în scripturi.
+### From the command line
+
+```bash
+invoice-extract samples/factura-exemplu.txt                # JSON on the screen
+invoice-extract invoices/*.pdf --xlsx result.xlsx          # Excel with an invoices sheet and a lines sheet
+```
+
+The command exits with code 1 if any invoice has errors, so it can be used in scripts.
 
 ### API
 
@@ -56,48 +60,46 @@ Comanda iese cu codul 1 dacă vreo factură are erori, așa că se poate folosi 
 curl -F "files=@samples/factura-exemplu.txt" -F mode=rules http://127.0.0.1:8000/api/extract
 ```
 
-`mode` poate fi `auto` (AI dacă există cheie, altfel reguli), `rules` sau `ai`.
+`mode` can be `auto` (AI if there is a key, otherwise rules), `rules` or `ai`.
 
-## Pornire cu Docker
+## Running it with Docker
 
 ```bash
 docker compose up --build
 ```
 
-Aplicația pornește pe http://localhost:8000. Imaginea rulează cu un utilizator fără drepturi de administrator și are verificare de sănătate (healthcheck). Pentru modul AI, pune `ANTHROPIC_API_KEY` în mediu înainte de pornire; fără cheie, extragerea merge doar cu reguli.
+The application starts on http://localhost:8000. The image runs as a non-administrator user and has a health check. For AI
+mode, set `ANTHROPIC_API_KEY` in the environment before starting; without a key, extraction uses only the rules.
 
-## Structura
+## Structure
 
 ```text
 src/invoice_extractor/
-  text.py       citirea textului din PDF sau din fișiere text
-  rules.py      extragerea cu reguli (număr, dată, părți, rânduri, totaluri)
-  ai.py         extragerea cu Claude, prin API, cu răspuns JSON
-  validate.py   verificările aritmetice și de format, comune ambelor metode
-  export.py     JSON și Excel
-  app.py        aplicația web (FastAPI) și pagina de încărcare
-  cli.py        linia de comandă
-tests/          25 de teste: reguli, PDF real, AI simulat, API, Excel, CLI
+  text.py       reads text from PDF or text files
+  rules.py      extraction with rules (number, date, parties, lines, totals)
+  ai.py         extraction with Claude, through the API, with a JSON answer
+  validate.py   arithmetic and format checks, shared by both methods
+  export.py     JSON and Excel
+  app.py        the web application (FastAPI) and the upload page
+  cli.py        the command line
+tests/          25 tests: rules, real PDF, simulated AI, API, Excel, CLI
 ```
 
-## Teste
+## Tests
 
 ```bash
 pytest -q
 ruff check src tests
 ```
 
-Testele generează un PDF real din factura de exemplu și simulează răspunsurile AI, deci rulează fără internet și fără cheie.
+The tests generate a real PDF from the sample invoice and simulate the AI answers, so they run without internet and
+without a key.
 
-## Limite
+## Limits
 
-- PDF-urile scanate (fără text) sunt refuzate cu un mesaj clar; pentru ele e nevoie de OCR înainte.
-- Regulile acoperă formatul obișnuit al facturilor fiscale; pentru alte formate e mai potrivit modul AI.
+- Scanned PDFs (without text) are refused with a clear message; they need OCR first.
+- The rules cover the usual tax invoice format; for other formats AI mode is a better fit.
 
 ---
 
-**English:** FastAPI service and CLI that extracts invoice data from PDF/text, either with offline rules or with Claude,
-and validates every result with the same arithmetic checks (line totals, subtotal, VAT, grand total, fiscal codes).
-Exports to JSON and Excel. 25 tests, CI with GitHub Actions.
-
-Autor: **Dicusară Marius** · Licență: [MIT](LICENSE)
+Author: **Marius Dicusara** · License: [MIT](LICENSE)
